@@ -1,0 +1,1 @@
+ALTER TABLE dairy_entry ADD COLUMN clr DECIMAL(5,2) NULL AFTER snf;

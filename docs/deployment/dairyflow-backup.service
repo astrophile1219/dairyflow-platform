@@ -1,0 +1,26 @@
+[Unit]
+Description=Encrypted DairyFlow MySQL backup
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=dfbackup
+Group=dfbackup
+Environment=GNUPGHOME=/var/lib/dfbackup
+StateDirectory=dfbackup
+StateDirectoryMode=0700
+Environment=BACKUP_SCHEMA=dairyflow
+EnvironmentFile=-/etc/dairyflow/backup.env
+ExecStart=/usr/bin/python3 /srv/dairyflow/current/ops/backup.py --schema ${BACKUP_SCHEMA}
+Restart=on-failure
+RestartSec=300
+TimeoutStartSec=15min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/dairyflow

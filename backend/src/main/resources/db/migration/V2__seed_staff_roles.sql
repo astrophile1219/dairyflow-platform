@@ -1,0 +1,5 @@
+INSERT INTO tbl_roles (name)
+SELECT 'ADMIN' WHERE NOT EXISTS (SELECT 1 FROM tbl_roles WHERE name = 'ADMIN');
+
+INSERT INTO tbl_roles (name)
+SELECT 'OPERATOR' WHERE NOT EXISTS (SELECT 1 FROM tbl_roles WHERE name = 'OPERATOR');

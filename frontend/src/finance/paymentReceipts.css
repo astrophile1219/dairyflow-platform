@@ -1,0 +1,107 @@
+dialog:has(.payment-receipts) {
+  width: min(975px, calc(100% - 20px));
+}
+.receipt-options {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+  gap: 12px;
+}
+.receipt-options select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.receipt-controls,
+.receipt-pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.receipt-controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.receipt-controls .hint {
+  margin: 0;
+  flex: 1 1 300px;
+  line-height: 1.5;
+}
+.payment-receipts .receipt-options .field {
+  margin: 0;
+}
+.receipt-pager {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.receipt-pager strong {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.receipt-pager span {
+  white-space: nowrap;
+}
+.receipt-preview {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 49vh;
+}
+.payment-sheet {
+  display: block;
+  width: 100%;
+  min-width: 760px;
+  background: white;
+}
+.receipt-printout {
+  display: none;
+}
+@media (max-width: 850px) {
+  .receipt-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .receipt-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .payment-receipts .statement-actions button,
+  .receipt-controls button {
+    width: 100%;
+  }
+}
+@page dairyPayment {
+  size: A4 landscape;
+  margin: 0;
+}
+@media print {
+  html:has(.receipt-printout),
+  body:has(.receipt-printout) {
+    margin: 0;
+    padding: 0;
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+  body:has(.receipt-printout) > :not(.receipt-printout),
+  body:has(.receipt-printout) dialog,
+  body:has(.receipt-printout) dialog::backdrop {
+    display: none !important;
+  }
+  .receipt-printout {
+    display: block;
+    page: dairyPayment;
+  }
+  .receipt-printout .payment-sheet {
+    width: 296mm;
+    height: 209mm;
+    min-width: 0;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+  .receipt-printout .payment-sheet + .payment-sheet {
+    break-before: page;
+  }
+}

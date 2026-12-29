@@ -1,0 +1,468 @@
+{
+  "info": {
+    "name": "AuthApp staff authentication",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order using the cookie jar. Set adminEmail and adminPassword in a local environment for an already bootstrapped administrator. Creates a new synthetic operator on each successful run."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8888/api/v1"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.test"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous identity is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Expected error code\", function () { pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get token for admin login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"CSRF token issued\", function () { const body = pm.response.json(); pm.expect(body.headerName).to.eql(\"X-CSRF-TOKEN\"); pm.expect(body.token).to.be.a(\"string\").and.not.empty; pm.collectionVariables.set(\"csrfToken\", body.token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login requires CSRF",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"demo@example.test\",\"password\":\"invalid-example\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Expected error code\", function () { pm.expect(pm.response.json().code).to.eql(\"CSRF_FAILED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wrong password returns a generic error",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginBody\", JSON.stringify({ email: pm.variables.get(\"adminEmail\"), password: \"invalid-\" + pm.variables.replaceIn(\"{{$guid}}\") }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Expected error code\", function () { pm.expect(pm.response.json().code).to.eql(\"INVALID_CREDENTIALS\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as administrator",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const password = pm.variables.get(\"adminPassword\");",
+              "if (!password) throw Error(\"Set adminPassword in your local environment.\");",
+              "pm.variables.set(\"loginBody\", JSON.stringify({ email: pm.variables.get(\"adminEmail\"), password }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Role is ADMIN and password is absent\", function () { const user = pm.response.json(); pm.expect(user.roles.map(r => r.name)).to.eql([\"ADMIN\"]); pm.expect(user).not.to.have.property(\"password\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refresh token after admin login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"CSRF token issued\", function () { const body = pm.response.json(); pm.expect(body.headerName).to.eql(\"X-CSRF-TOKEN\"); pm.expect(body.token).to.be.a(\"string\").and.not.empty; pm.collectionVariables.set(\"csrfToken\", body.token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create an operator as admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/admin/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{{operatorBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.variables.replaceIn(\"{{$guid}}\");",
+              "pm.collectionVariables.set(\"operatorEmail\", \"operator-\" + id + \"@example.test\");",
+              "pm.collectionVariables.set(\"operatorPassword\", pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.variables.set(\"operatorBody\", JSON.stringify({ email: pm.collectionVariables.get(\"operatorEmail\"), name: \"Postman Operator\", password: pm.collectionVariables.get(\"operatorPassword\") }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "pm.test(\"Role is OPERATOR and password is absent\", function () { const user = pm.response.json(); pm.expect(user.roles.map(r => r.name)).to.eql([\"OPERATOR\"]); pm.expect(user).not.to.have.property(\"password\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out as admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get token for operator login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"CSRF token issued\", function () { const body = pm.response.json(); pm.expect(body.headerName).to.eql(\"X-CSRF-TOKEN\"); pm.expect(body.token).to.be.a(\"string\").and.not.empty; pm.collectionVariables.set(\"csrfToken\", body.token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as operator",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginBody\", JSON.stringify({ email: pm.collectionVariables.get(\"operatorEmail\"), password: pm.collectionVariables.get(\"operatorPassword\") }));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Role is OPERATOR and password is absent\", function () { const user = pm.response.json(); pm.expect(user.roles.map(r => r.name)).to.eql([\"OPERATOR\"]); pm.expect(user).not.to.have.property(\"password\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read operator identity",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Role is OPERATOR and password is absent\", function () { const user = pm.response.json(); pm.expect(user.roles.map(r => r.name)).to.eql([\"OPERATOR\"]); pm.expect(user).not.to.have.property(\"password\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refresh token after operator login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"CSRF token issued\", function () { const body = pm.response.json(); pm.expect(body.headerName).to.eql(\"X-CSRF-TOKEN\"); pm.expect(body.token).to.be.a(\"string\").and.not.empty; pm.collectionVariables.set(\"csrfToken\", body.token); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Operator cannot provision users",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/admin/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"another@example.test\",\"name\":\"Another\",\"password\":\"test-example-123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Expected error code\", function () { pm.expect(pm.response.json().code).to.eql(\"ACCESS_DENIED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out as operator",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logged-out session is denied",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.collectionVariables.unset(\"operatorEmail\");",
+              "pm.collectionVariables.unset(\"operatorPassword\");",
+              "pm.collectionVariables.unset(\"csrfToken\");",
+              "pm.test(\"Expected error code\", function () { pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

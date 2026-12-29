@@ -1,0 +1,9 @@
+[Unit]
+Description=Probe DairyFlow API and MySQL
+After=dairyflow.service
+
+[Service]
+Type=oneshot
+DynamicUser=true
+NoNewPrivileges=true
+ExecStart=/usr/bin/curl --noproxy * -fsS -o /dev/null --max-time 8 http://127.0.0.1:8888/api/v1/health

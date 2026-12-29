@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up DairyFlow after morning and evening shifts
+
+[Timer]
+OnCalendar=*-*-* 10:30:00 Asia/Kolkata
+OnCalendar=*-*-* 21:30:00 Asia/Kolkata
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

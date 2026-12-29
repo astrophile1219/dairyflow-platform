@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: dairyflow
+  datasource:
+    url: ${DB_URL:${AUTHAPP_DB_URL:}}
+    username: ${DB_USERNAME:${AUTHAPP_DB_USER:}}
+    password: ${DB_PASSWORD:${AUTHAPP_DB_PASSWORD:}}
+  flyway:
+    clean-disabled: true
+    validate-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+server:
+  port: 8888
+  servlet:
+    context-path: /api/v1
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: AUTHAPPSESSION
+        http-only: true
+        secure: true
+        same-site: lax
+  error:
+    include-message: never
+    include-stacktrace: never

@@ -1,0 +1,25 @@
+[Unit]
+Description=DairyFlow API
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=dairyflow
+Group=dairyflow
+WorkingDirectory=/srv/dairyflow/current
+EnvironmentFile=/etc/dairyflow/runtime.env
+EnvironmentFile=-/etc/dairyflow/migration.env
+ExecStart=/usr/bin/java -Xmx768m -Duser.timezone=UTC -jar /srv/dairyflow/current/app.jar
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=60
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

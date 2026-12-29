@@ -1,0 +1,48 @@
+name: Verify DairyFlow
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser test dependencies
+        run: npm ci --prefix frontend
+      - name: Build local stack and exercise the test centre
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DAIRY_DB_PASSWORD="$(openssl rand -hex 20)"
+          export DAIRY_ROOT_PASSWORD="$(openssl rand -hex 20)"
+          export ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          export DAIRY_TEST_PASSWORD="$ADMIN_PASSWORD"
+          export ADMIN_EMAIL=admin@dairyflow.test
+          export DAIRY_TEST_EMAIL="$ADMIN_EMAIL"
+          export DAIRY_PROFILES=dev,demo
+          export DAIRY_TEST_URL=http://127.0.0.1:5173
+          export DAIRY_SEED_DEMO=true
+          export CHROME_PATH="$(command -v google-chrome)"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --build
+          curl --retry 60 --retry-all-errors --retry-delay 2 --fail http://127.0.0.1:5173/api/v1/health
+          node frontend/tests/verify.mjs
+          node --test frontend/tests/*.test.mjs
+          node frontend/tests/rates-and-themes.mjs
+          node frontend/tests/manual.mjs
+          node frontend/tests/attendance-flow.mjs
+          node frontend/tests/responsive.mjs
+          node frontend/tests/desk.mjs
+          node frontend/tests/history.mjs
+          node frontend/tests/connectivity.mjs
+          node frontend/tests/statements.mjs
+          node frontend/tests/messages.mjs
+          node frontend/tests/sms.mjs
+          node frontend/tests/farmer-codes.mjs
+          node frontend/tests/payment-receipts.mjs

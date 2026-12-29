@@ -1,0 +1,48 @@
+name: dairyflow
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: dairyflow
+      MYSQL_USER: dairyflow
+      MYSQL_PASSWORD: ${DAIRY_DB_PASSWORD:?Set a local database password}
+      MYSQL_ROOT_PASSWORD: ${DAIRY_ROOT_PASSWORD:?Set a local root password}
+    volumes:
+      - dairy-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER -D $$MYSQL_DATABASE -e 'SELECT 1'",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${DAIRY_PROFILES:-dev}
+      DAIRY_SEED_DEMO: ${DAIRY_SEED_DEMO:-false}
+      SERVER_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:mysql://db:3306/dairyflow?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=UTC
+      DB_USERNAME: dairyflow
+      DB_PASSWORD: ${DAIRY_DB_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_MOBILE: ${ADMIN_MOBILE:-}
+      DAIRY_ANDROID_SMS_ENABLED: ${DAIRY_ANDROID_SMS_ENABLED:-false}
+      DAIRY_ANDROID_SMS_URL: ${DAIRY_ANDROID_SMS_URL:-}
+      DAIRY_ANDROID_SMS_USER: ${DAIRY_ANDROID_SMS_USER:-}
+      DAIRY_ANDROID_SMS_PASSWORD: ${DAIRY_ANDROID_SMS_PASSWORD:-}
+      DAIRY_ANDROID_SMS_SIM: ${DAIRY_ANDROID_SMS_SIM:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+  ui:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${DAIRY_PORT:-5173}:80"
+volumes:
+  dairy-data:
