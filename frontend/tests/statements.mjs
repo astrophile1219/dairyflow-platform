@@ -83,7 +83,6 @@ try {
     milkType: "Both",
     language: "mr-IN",
     active: true,
-    receiptConsent: false,
   };
   const { id } = await write("dairy/farmers", farmer);
   const other = await write("dairy/farmers", {

@@ -44,7 +44,6 @@ try {
     milkType: "Both",
     language: "en-IN",
     active: true,
-    receiptConsent: false,
   };
   const { id } = await request("farmers", farmer);
   await request("farmers", farmer, "POST", 409);

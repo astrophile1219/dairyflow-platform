@@ -4,7 +4,7 @@ import {
   attendance,
   periodDates,
   periodCollections,
-} from "../src/overview/attendanceRules.js";
+} from "../src/features/overview/attendanceRules.js";
 import { localTime } from "../src/shared/format.js";
 
 test("Indian midnight, leap day and calendar periods", () => {

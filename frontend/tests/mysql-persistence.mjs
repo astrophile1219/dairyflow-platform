@@ -41,7 +41,7 @@ try {
   if (phase === "save") {
     for (const key of ["farmers", "rates", "entries"]) assert.equal(initial[key].length, 0);
     console.log("PASS first administrator login and empty centre");
-    await write("admin/settings", { name, defaultChannel: "SMS", notificationsEnabled: true }, "PUT");
+    await write("admin/settings", { name, defaultChannel: "SMS" }, "PUT");
     await write("admin/charts", {
       milkType: "Cow",
       effectiveAt: localTime(new Date(Date.now() - 3600000), true),
@@ -49,7 +49,7 @@ try {
     });
     await write("farmers", {
       name: "Synthetic Farmer", farmerNumber: "01", mobile: "0100000001", village: "Test",
-      milkType: "Cow", language: marathi ? "mr-IN" : "en-IN", active: true, receiptConsent: true,
+      milkType: "Cow", language: marathi ? "mr-IN" : "en-IN", active: true,
     });
     await page.reload();
     await button("Record milk").first().click();
@@ -72,7 +72,7 @@ try {
   assert.equal(saved.settings.centre_name, name);
   assert.equal(saved.farmers.length, 1);
   assert.equal(saved.farmers[0].farmer_code, "01");
-  assert.equal(Boolean(saved.farmers[0].receipt_consent), true);
+  assert.equal("receipt_consent" in saved.farmers[0], false);
   assert.equal(saved.farmers[0].balance, 230);
   assert.equal(saved.rates.length, 1);
   assert.equal(saved.rates[0].price, 38);
@@ -92,7 +92,7 @@ try {
     }
     console.log("PASS Marathi receipt snapshot and pre-payment balance");
   }
-  console.log("PASS", phase, "admin, settings, consent, rate, 10 L, credit 380, payment 150, balance 230, one simulated SMS");
+  console.log("PASS", phase, "admin, settings, rate, 10 L, credit 380, payment 150, balance 230, one simulated SMS");
 } finally {
   await browser.close();
 }

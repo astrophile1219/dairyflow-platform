@@ -1,4 +1,4 @@
-const cacheName = "dairyflow-shell-v5";
+const cacheName = "dairyflow-shell-v6";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

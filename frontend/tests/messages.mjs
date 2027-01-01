@@ -43,7 +43,6 @@ const farmer = {
   milkType: "Both",
   language: "en-IN",
   active: true,
-  receiptConsent: false,
 };
 const sample = "Milk & payment #1\nदूध संकलन";
 async function checkProfile() {
@@ -57,7 +56,10 @@ try {
   const { id } = await (await write("dairy/farmers", farmer)).json();
   const path = "dairy/farmers/" + id + "/messages";
   const endpoint = "/api/v1/" + path;
-  assert.equal((await (await page.request.get(endpoint)).json()).demo, true);
+  const options = await (await page.request.get(endpoint)).json();
+  assert.equal(options.demo, true);
+  assert.equal(options.SMS, false);
+  assert.equal(options.WhatsApp, false);
   for (const number of [
     "",
     "123456789",

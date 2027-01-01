@@ -1,5 +1,5 @@
-import { PasswordField, SenderField } from "../staff/AccountFields.jsx";
-import { FarmerProfile } from "../farmers/FarmerProfile.jsx";
+import { PasswordField, SenderField } from "../features/auth/AccountFields.jsx";
+import { FarmerProfile } from "../features/farmers/FarmerProfile.jsx";
 import React, { useState } from "react";
 import { ArrowDownToLine, Plus } from "lucide-react";
 import {
@@ -9,10 +9,10 @@ import {
   Field,
   SearchBox,
 } from "../shared/components.jsx";
-import { OfflineQueue } from "../collections/OfflineQueue.jsx";
-import { CollectionForm } from "../collections/CollectionForm.jsx";
+import { OfflineQueue } from "../features/collections/OfflineQueue.jsx";
+import { CollectionForm } from "../features/collections/CollectionForm.jsx";
 import { Form } from "../shared/Form.jsx";
-import { CollectionHistory } from "../collections/CollectionHistory.jsx";
+import { CollectionHistory } from "../features/collections/CollectionHistory.jsx";
 import { useLocale } from "../shared/locale.js";
 import {
   csv,
@@ -27,9 +27,9 @@ import {
 } from "../shared/format.js";
 import { api } from "../services/api.js";
 
-import { SmsOutbox } from "../staff/SmsOutbox.jsx";
-import { Report } from "../finance/Report.jsx";
-import { PaymentReceipts } from "../finance/PaymentReceipts.jsx";
+import { SmsOutbox } from "../features/receipts/SmsOutbox.jsx";
+import { Report } from "../features/reports/Report.jsx";
+import { PaymentReceipts } from "../features/finance/PaymentReceipts.jsx";
 export function Records({
   routeHash,
   done,
@@ -63,7 +63,9 @@ export function Records({
     [from, setFrom] = useState(initialFilters.get("from") || ""),
     [to, setTo] = useState(initialFilters.get("to") || ""),
     [type, setType] = useState("");
-  const [status, setStatus] = useState(deliveryStatus(initialFilters.get("status")) || ""),
+  const [status, setStatus] = useState(
+      deliveryStatus(initialFilters.get("status")) || "",
+    ),
     [village, setVillage] = useState(""),
     [sort, setSort] = useState("name"),
     [pageNo, setPageNo] = useState(1);
@@ -84,9 +86,13 @@ export function Records({
               : b.balance - a.balance,
           )
       : [];
-  const source = page === "Receipts" && data.earlierIssues?.length
-    ? [...data.entries, ...data.earlierIssues.map((row) => ({ ...row, earlier: true }))]
-    : data.entries;
+  const source =
+    page === "Receipts" && data.earlierIssues?.length
+      ? [
+          ...data.entries,
+          ...data.earlierIssues.map((row) => ({ ...row, earlier: true })),
+        ]
+      : data.entries;
   const entries = ["Ledger", "Payments", "Receipts", "Reports"].includes(page)
     ? source.filter(
         (r) =>
@@ -106,7 +112,9 @@ export function Records({
           (!to || r.occurred_at.slice(0, 10) <= to) &&
           (!type || r.milk_type === type) &&
           (!shift || r.shift_name === shift) &&
-          (!status || (page === "Receipts" ? deliveryStatus(r.status) : r.status) === status),
+          (!status ||
+            (page === "Receipts" ? deliveryStatus(r.status) : r.status) ===
+              status),
       )
     : [];
   const milks = entries.filter((r) => r.kind === "Collection");

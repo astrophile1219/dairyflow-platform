@@ -9,26 +9,17 @@ For Oracle Cloud, start with [Oracle Free Tier, encrypted backups and SMSGate Cl
 | Block launch | [Compose](../../compose.yaml), the Windows launchers and the example development configuration are for local use. The development profile relaxes the secure cookie setting. Local MySQL options disable TLS. | Build the two artifacts below. Run only `prod`, use HTTPS, verify the MySQL host and CA, leave all demo options off and bind Java to loopback. Never publish the Windows setup or a copy of the workspace. |
 | Block launch | The [React client](../../frontend/src/services/api.js) uses relative `/api/v1` requests, same-origin cookies and a CSRF token. Spring uses an in-memory login session. | Serve one origin, preserve the complete API path and keep one API instance. Trust forwarded headers only from the local proxy. Test real client IP handling for login throttling. Users sign in again after a restart. |
 | Block launch | Local tests used MySQL 8.0.44. [New managed clusters use MySQL 8.4](https://docs.digitalocean.com/products/databases/mysql/details/limits/). The [23 migrations](../../backend/src/main/resources/db/migration) and the application need a rehearsal there. | Test fresh install, upgrade from the intended source if relevant, TLS, restart and restore in isolated staging. Check V22 farmer codes for collisions if upgrading an older schema. No Flyway clean, baseline shortcuts or edits to released SQL. |
-| Block live receipts | [AndroidSmsGateway](../../backend/src/main/java/com/dipak/authapp/dairy/AndroidSmsGateway.java) supports SMSGate Cloud or a private Local Server. The hosted machine needs a verified route. | Test the chosen route, reconcile the existing queue, verify recipient consent and confirm owner/carrier approval before enabling live delivery. |
-| Block handover | [/health](../../backend/src/main/java/com/dipak/authapp/controllers/HealthController.java) checks MySQL and responds with HTTP 503 during a database failure. The admin workspace reads extensive history. | Enable the monitoring timer and add an authenticated read test. Benchmark real shift load and bulk reports with synthetic data of comparable size. If slow, paginate history on the server before expanding capacity. |
+| Block live receipts | [AndroidSmsGateway](../../backend/src/main/java/com/dipak/dairyflow/integration/AndroidSmsGateway.java) supports SMSGate Cloud or a private Local Server. The hosted machine needs a verified route. | Test the chosen route, reconcile the existing queue, verify recipient consent and confirm owner/carrier approval before enabling live delivery. |
+| Block handover | [/health](../../backend/src/main/java/com/dipak/dairyflow/controller/HealthController.java) checks MySQL and responds with HTTP 503 during a database failure. The admin workspace reads extensive history. | Enable the monitoring timer and add an authenticated read test. Benchmark real shift load and bulk reports with synthetic data of comparable size. If slow, paginate history on the server before expanding capacity. |
 | Block transfer | Unsent collections live in the original browser. A new domain cannot read that queue. | Drain each device and each staff account before switching origins. Keep the old centre offline after the final dump. Never let two centres independently accept writes. |
 
-## Recommended setup and budget
+## Hosting assumptions
 
-Use a client-owned DigitalOcean account with MFA. Choose [Bengaluru if available](https://docs.digitalocean.com/products/databases/mysql/details/availability/) for both the Ubuntu 24.04 LTS Droplet and managed MySQL in one VPC. Browser → HTTPS Caddy → static React files or Spring Boot on loopback → private MySQL. The phone connects outbound through WireGuard. Build off the server.
-
-| Option | Estimated USD/month | Operating trade-off |
-|---|---:|---|
-| One 2 GiB [Droplet](https://www.digitalocean.com/pricing/droplets) for both apps plus [managed MySQL](https://www.digitalocean.com/pricing/managed-databases) 1 GiB single node | $12 + $15.15 = **$27.15** | Simplest for a small centre that can tolerate recovery time. One app host and one DB node can each cause downtime. |
-| Same arrangement with 4 GiB app host | $24 + $15.15 = **$39.15** | More space for reports and peak load. Reassess JVM heap after measuring. |
-| [Separate static hosting](https://docs.digitalocean.com/products/app-platform/details/pricing/) plus the same API and DB | From **$27.15** within free static allowances | Independent releases. Requires an edge proxy preserving `/api/*` on one origin or changes to fetch credentials, CORS, CSRF, cookie policy and offline tests. |
-| 2 GiB app host plus 2 GiB primary and matching standby | About **$72.90** where available | Prefer this for a paying client who requires DB failover. Verify [standby eligibility and plan restrictions](https://docs.digitalocean.com/products/databases/mysql/details/pricing/) at checkout. The app host remains a single point of failure. |
-
-Agree downtime and recovery targets with the owner before choosing the budget tier. Estimates exclude taxes, domain, external backup storage, extra traffic, temporary restore clusters and carrier charges. If continuous app availability is required, first externalize sessions and rate limits and test concurrent workers, then put two app hosts behind a trusted load balancer.
+Use a client-owned account with MFA. Keep the Ubuntu 24.04 host and managed MySQL in one regional VPC. Caddy serves the React build and proxies the API to Spring Boot on loopback. Build off the server. A single host and a single database node each have downtime during recovery. Confirm current [hosting](https://www.digitalocean.com/pricing/droplets) and [database](https://www.digitalocean.com/pricing/managed-databases) costs, backup storage, carrier fees and recovery targets with the owner before provisioning.
 
 ## 1. Prepare a versioned release
 
-Run this in a clean Linux build job at the project root with current patched JDK 25, Maven, Node 24 and npm. Check [CI](../../.github/workflows/verify.yml) and the [test instructions](../../README.md). Run the browser suite only against disposable data. Fail the release on failed tests, unreviewed dependency findings, secrets or missing assets. Give each release a unique ID, for example a verified commit SHA. Confirm the project files are actually tracked if Git is rooted above this directory.
+Run this in a clean Linux build job at the project root with current patched JDK 25, Maven, Node 24 and npm. Check [CI](../../.github/workflows/verify.yml) and the [test instructions](../evidence/README.md#reproduce-the-checks). Run the browser suite only against disposable data. Fail the release on failed tests, unreviewed dependency findings, secrets or missing assets. Give each release a unique ID, for example a verified commit SHA. Confirm the project files are actually tracked if Git is rooted above this directory.
 
 ```bash
 set -euo pipefail
@@ -42,7 +33,7 @@ mvn -f backend/pom.xml clean package
 REL=$(git rev-parse --short=12 HEAD)
 mkdir -p "out/$REL/ui"
 cp -a frontend/dist/. "out/$REL/ui/"
-cp backend/target/authapp-0.0.1-SNAPSHOT.jar "out/$REL/app.jar"
+cp backend/target/dairyflow-0.0.1-SNAPSHOT.jar "out/$REL/app.jar"
 cp -a docs/deployment "out/$REL/ops"
 tar -czf "$REL.tgz" -C out "$REL"
 sha256sum "$REL.tgz" > "$REL.tgz.sha256"
@@ -115,7 +106,7 @@ Use the runtime user only for the application. Keep migration privileges out of 
 
 ## 4. Choose one data path before starting Java
 
-**Fresh client.** Leave `dairyflow` empty. The first boot in step 5 creates the schema and first administrator. Configure centre name, administrator profile, staff, rates, consent and dispatch deliberately. Keep all practice data in staging.
+**Fresh client.** Leave `dairyflow` empty. The first boot in step 5 creates the schema and first administrator. Configure centre name, administrator profile, staff, rates and the SMS gateway. Keep all practice data in staging.
 
 **Existing client.** Obtain explicit transfer approval. Identify the exact source server, port and schema from the running backend's startup destination. Several local databases may exist. Confirm ownership and that the database contains only this client's records. Test the upgrade on a copy first. If a previous version has sample records mixed with real accounts, stop and agree a separate migration plan.
 
@@ -223,19 +214,19 @@ curl --noproxy '*' --max-time 8 -fsS --user GATEWAY_USERNAME http://10.77.0.2:80
 ```
 
 5. Confirm SMSGate listens on this phone's tunnel interface. If it only listens on Wi-Fi, use a trusted centre router as the WireGuard peer with a restricted route to the phone's reserved private LAN IP and port, or use Cloud mode below. Keep Basic authentication traffic inside the encrypted route. Never publish port 8080.
-6. With owner approval and the old worker stopped, review all Queued, Retrying, Sending and Unknown jobs. Enable `DAIRY_ANDROID_SMS_ENABLED=true` in `/etc/dairyflow/runtime.env`, uncomment `DAIRY_ANDROID_SMS_URL`, `DAIRY_ANDROID_SMS_USER`, `DAIRY_ANDROID_SMS_PASSWORD` and `DAIRY_ANDROID_SMS_SIM`. Use the verified URL, login and SIM. Run `sudo systemctl restart dairyflow`. Check Settings → receipt dispatch, centre name, administrator profile and Farmers → Edit → receipt consent for each consenting farmer. Check the registered ten-digit number.
+6. With owner approval and the old worker stopped, review all Queued, Retrying, Sending and Unknown jobs. Enable `DAIRY_ANDROID_SMS_ENABLED=true` in `/etc/dairyflow/runtime.env`, uncomment `DAIRY_ANDROID_SMS_URL`, `DAIRY_ANDROID_SMS_USER`, `DAIRY_ANDROID_SMS_PASSWORD` and `DAIRY_ANDROID_SMS_SIM`. Use the verified URL, login and SIM. Run `sudo systemctl restart dairyflow`. Check the centre name, administrator profile and each farmer’s registered ten-digit number.
 7. For hosted acceptance obtain separate approval for a single end-to-end receipt on an isolated acceptance centre with the same route. Use a new collection for the approved recipient. Confirm one journal credit, one notice, the phone outbox and actual handset receipt. Compare amount and balance. The earlier local test used the one authorization already given. Never generate a fictitious payment in the live ledger.
 
 ### Outages and recovery
 
 | Event | Expected result and operator action |
 |---|---|
-| Database commit succeeds | The journal event and [notice](../../backend/src/main/java/com/dipak/authapp/dairy/SmsReceipts.java) commit together. Sending happens later, outside the farmer lock. Never re-enter milk to repair a receipt. |
-| Gateway configured but unreachable before submission | The [worker](../../backend/src/main/java/com/dipak/authapp/dairy/LiveSmsWorker.java) checks roughly every five seconds, revalidates eligibility and retries with increasing delays from 10 seconds to 15 minutes. Eligible failures remain available across restarts. |
+| Database commit succeeds | The journal event and [notice](../../backend/src/main/java/com/dipak/dairyflow/service/SmsReceiptService.java) commit together. Sending happens later, outside the farmer lock. Never re-enter milk to repair a receipt. |
+| Gateway configured but unreachable before submission | The [worker](../../backend/src/main/java/com/dipak/dairyflow/scheduler/LiveSmsWorker.java) checks roughly every five seconds, revalidates eligibility and retries with increasing delays from 10 seconds to 15 minutes. Eligible failures remain available across restarts. |
 | Accepted | The phone accepted the request. Confirm carrier delivery separately. A phone without signal may still accept work. |
 | Ambiguous send or crashed worker | Unknown, including expired five-minute Sending claims. Use the receipt status check against the same phone and inspect its history before any resend. The gateway looks up the original request ID before posting. |
 | Login rejected or gateway rejected | Failed. Correct credentials, SIM or permissions and reconcile with the phone. |
-| No consent, disabled dispatch, unusable number or no configured provider at save | Suppressed. Enabling later does not replay those notices. A restored worker can still process older eligible queued jobs. |
+| Unusable number or no configured provider at save | Suppressed. Enabling later does not replay those notices. A restored worker can still process older eligible queued jobs. |
 | Browser loses connection | An offline collection remains in that browser until server synchronization. Reopen the original site with the same account and database identity and verify the queue drains. No SMS until commit. Keep payments online. |
 
 ### Cloud mode
@@ -283,7 +274,7 @@ If schema compatible, repeat the switch with the previous ID, restore compatible
 ## 9. Owner acceptance checklist
 
 - [ ] Private build, version, dependency review, DNS, HTTPS, restricted ports, database certificate, host recovery access and alerts verified.
-- [ ] Staging on the target MySQL version. Run [the persistence test](../../frontend/tests/mysql-persistence.mjs) with `save` then `verify` across a restart on a **fresh disposable** centre with simulated SMS and no seeded fixtures as in the root README. Repeat real-profile sign-in, admin and operator permission checks, offline reconnect, duplicate prevention, shift totals and PDF/Excel reports on the protected staging origin.
+- [ ] Staging on the target MySQL version. Run [the persistence test](../../frontend/tests/mysql-persistence.mjs) with `save` then `verify` across a restart on a **fresh disposable** centre with simulated SMS and no seeded fixtures as in the [restart check](../evidence/README.md#restart-check). Repeat real-profile sign-in, admin and operator permission checks, offline reconnect, duplicate prevention, shift totals and PDF/Excel reports on the protected staging origin.
 - [ ] Verify local restart and full staging host reboot with no duplicate events. Complete the backup restore drill, compare signed payments and balances, and record recovery time. Test rollback on staging.
 - [ ] Confirm gateway route after phone restart and network changes. Verify one separately approved staged receipt and no duplicate after restart. Review any migrated live notices before production enablement.
 - [ ] Give the client ownership of domain, hosting, billing, credential vault, recovery codes, backup keys, SIM and escalation contacts. Record support hours, downtime tolerance, recovery targets and handover acceptance. Confirm deployment and provider activation explicitly.

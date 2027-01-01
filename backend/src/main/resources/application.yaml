@@ -2,9 +2,9 @@ spring:
   application:
     name: dairyflow
   datasource:
-    url: ${DB_URL:${AUTHAPP_DB_URL:}}
-    username: ${DB_USERNAME:${AUTHAPP_DB_USER:}}
-    password: ${DB_PASSWORD:${AUTHAPP_DB_PASSWORD:}}
+    url: ${DB_URL:${DAIRYFLOW_DB_URL:}}
+    username: ${DB_USERNAME:${DAIRYFLOW_DB_USER:}}
+    password: ${DB_PASSWORD:${DAIRYFLOW_DB_PASSWORD:}}
   flyway:
     clean-disabled: true
     validate-on-migrate: true
@@ -26,6 +26,7 @@ server:
       timeout: 30m
       tracking-modes: cookie
       cookie:
+        # Existing HTTP contract. Logout reads this same cookie name.
         name: AUTHAPPSESSION
         http-only: true
         secure: true

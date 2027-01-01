@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { currentRates, localTime } from "../src/shared/format.js";
+import { currentRates, displayDate, localTime } from "../src/shared/format.js";
 
 const baseURL = process.env.DAIRY_TEST_URL;
 assert.ok(baseURL, "Use a disposable demo centre only.");
@@ -65,7 +65,7 @@ async function profile(mobile, name) {
   assert.equal((await get("auth/me")).mobile, "+91" + mobile);
 }
 
-async function collect(farmerId, consent) {
+async function collect(farmerId) {
   const occurredAt = localTime(new Date(), true);
   const rate = currentRates((await state()).rates, "Cow", occurredAt)[0];
   const data = {
@@ -92,24 +92,24 @@ async function collect(farmerId, consent) {
       await page.waitForTimeout(500);
       continue;
     }
-    assert.equal(row.status, consent ? "Simulated" : "Suppressed");
-    assert.equal(row.attempts, consent ? 1 : 0);
-    if (consent) assert.equal(row.provider_reference, "demo-SMS-" + id);
-    else assert.equal(row.failure_reason, "No receipt consent");
+    assert.equal(row.status, "Simulated");
+    assert.equal(row.attempts, 1);
+    assert.equal(row.provider_reference, "demo-SMS-" + id);
     assert.equal(row.weight_kg, null);
     const lines = row.message.split("\n");
     assert.equal(lines[0], "Test Valley Dairy");
-    assert.equal(lines[2], "Shift          : Morning");
+    assert.equal(lines[2], "Date           : " + displayDate(occurredAt));
+    assert.equal(lines[3], "Shift          : Morning");
     const [, hours, minutes] = occurredAt.match(/T(\d\d):(\d\d)/);
-    assert.equal(lines[3], "Time           : " + (+hours % 12 || 12) + ":" + minutes + (+hours < 12 ? " AM" : " PM"));
-    assert.equal(lines[4], "Milk Type      : Cow");
-    assert.equal(lines[5], "Quantity       : 5 L");
+    assert.equal(lines[4], "Time           : " + (+hours % 12 || 12) + ":" + minutes + (+hours < 12 ? " AM" : " PM"));
+    assert.equal(lines[5], "Milk Type      : Cow");
+    assert.equal(lines[6], "Quantity       : 5 L");
     const quality = (value) => Number(value).toFixed(2).replace(/0$/, "");
-    assert.equal(lines[6], "Fat / SNF      : " + quality(row.fat) + "% / " + quality(row.snf) + "%");
-    assert.equal(lines[7], "Rate / Litre   : ₹" + row.price.toFixed(2));
-    assert.equal(lines[9], "Amount Earned  : ₹" + row.amount.toFixed(2));
-    assert.equal(lines[10], "Total Balance  : ₹" + row.balance_after.toFixed(2));
-    assert.deepEqual(lines.slice(12), ["Regards,", "Test Administrator"]);
+    assert.equal(lines[7], "Fat / SNF      : " + quality(row.fat) + "% / " + quality(row.snf) + "%");
+    assert.equal(lines[8], "Rate / Litre   : ₹" + row.price.toFixed(2));
+    assert.equal(lines[10], "Amount Earned  : ₹" + row.amount.toFixed(2));
+    assert.equal(lines[11], "Total Balance  : ₹" + row.balance_after.toFixed(2));
+    assert.deepEqual(lines.slice(13), ["Regards,", "Test Administrator"]);
     assert.doesNotMatch(row.message, /DF-|kg|weight|Synthetic Receipt|Test Operator/i);
     assert.equal(row.sender_mobile, undefined);
     return;
@@ -123,12 +123,15 @@ try {
   await profile("0100000001", "Test Administrator");
   await link("Settings").click();
   await field("Centre name").fill("Test Valley Dairy");
+  assert.equal(await page.locator('.settings input[name="enabled"]').count(), 0);
   const saved = page.waitForResponse((res) =>
     res.url().endsWith("/dairy/admin/settings") && res.request().method() === "PUT",
   );
   await button("Save").click();
   assert.ok((await saved).ok());
-  assert.equal((await state()).settings.centre_name, "Test Valley Dairy");
+  const { settings } = await state();
+  assert.equal(settings.centre_name, "Test Valley Dairy");
+  assert.equal("notifications_enabled" in settings, false);
   await button("Change password").click();
   for (const label of [
     "Current password",
@@ -160,24 +163,22 @@ try {
     milkType: "Cow",
     language: "en-IN",
     active: true,
-    receiptConsent: true,
   };
   const { id } = await post("dairy/farmers", farmer);
-  await collect(id, true);
-  const noConsent = await post("dairy/farmers", {
+  await collect(id);
+  const secondFarmer = await post("dairy/farmers", {
     ...farmer,
     farmerNumber: "1" + suffix,
     mobile: "04" + suffix,
-    receiptConsent: false,
   });
-  await collect(noConsent.id, false);
+  await collect(secondFarmer.id);
   await postLogout();
   await login(email, password, "0100000002");
   await profile("0100000003", "Test Operator");
-  await collect(id, true);
+  await collect(id);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: sender profiles, password toggles, automatic SMS, consent and replay for both roles.",
+    "PASS: sender profiles, password toggles, automatic SMS and replay for both roles.",
   );
 } finally {
   await browser.close();

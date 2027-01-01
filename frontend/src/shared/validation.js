@@ -1,4 +1,4 @@
-import { validPrice, validPoint, validPercent } from "../rates/matrix.js";
+import { validPrice, validPoint, validPercent } from "../features/rates/matrix.js";
 
 export const mobileError = "Enter exactly 10 digits for the mobile number.";
 export const validMobile = (value) => /^[0-9]{10}$/.test(value);

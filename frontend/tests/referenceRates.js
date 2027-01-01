@@ -1,4 +1,4 @@
-import { cowSnf } from "../src/rates/matrix.js";
+import { cowSnf } from "../src/features/rates/matrix.js";
 
 const reference = [
   [3, 32.05, 32.99, 33.83, 34.25, 34.67, 35.51, 36.35],

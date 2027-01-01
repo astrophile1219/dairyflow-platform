@@ -1,10 +1,32 @@
 {
-	"folders": [
-		{
-			"path": "."
-		}
-	],
-	"settings": {
-		"java.compile.nullAnalysis.mode": "automatic"
-	}
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.server.launchMode": "Standard",
+    "java.import.maven.enabled": true,
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.import.exclusions": [
+      "**/.local/**",
+      "**/target/**",
+      "**/node_modules/**",
+      "**/.metadata/**",
+      "**/archetype-resources/**",
+      "**/META-INF/maven/**"
+    ],
+    "java.project.resourceFilters": [
+      "node_modules",
+      "\\.git",
+      "\\.local"
+    ],
+    "files.watcherExclude": {
+      "**/.local/**": true
+    },
+    "search.exclude": {
+      "**/.local/**": true
+    }
+  }
 }

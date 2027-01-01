@@ -73,7 +73,6 @@ try {
       milkType: "Cow",
       language: "en-IN",
       active: true,
-      receiptConsent: true,
     });
     const occurredAt = localTime(new Date(), true);
     const rate = currentRates((await workspace()).rates, "Cow", occurredAt)[0];

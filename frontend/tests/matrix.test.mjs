@@ -6,7 +6,7 @@ import {
   gridText,
   readChart,
   MAX_TEXT,
-} from "../src/rates/matrix.js";
+} from "../src/features/rates/matrix.js";
 
 test("CSV rows and Excel paste agree on prices, preserving gaps", () => {
   const expected = [

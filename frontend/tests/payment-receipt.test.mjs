@@ -4,8 +4,8 @@ import {
   paymentReceipt,
   pageRows,
   receiptPages,
-} from "../src/finance/paymentReceipt.js";
-import { layout } from "../src/finance/receiptLayout.js";
+} from "../src/features/finance/paymentReceipt.js";
+import { layout } from "../src/features/finance/receiptLayout.js";
 
 const farmer = { id: 1, farmer_code: "001", name: "Test" };
 const row = {

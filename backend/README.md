@@ -4,7 +4,7 @@ The API uses email and password with a server-side session. An initial administr
 
 ## Run locally
 
-See the [Windows and custom MySQL instructions](../README.md). The Windows launcher provisions its own private database automatically. For your own MySQL service use Java 25, create a dedicated empty database and grant the configured user permission to apply migrations and use that schema. From the project root, build with `mvn.cmd -f backend/pom.xml package` and run `.\backend\Start-WithMySql.ps1 -FirstAdmin` to enter the values privately. Omit the switch on later starts. Alternatively supply backend process variables directly.
+Follow the [Windows and MySQL instructions](../docs/local-windows.md) to build with Java 25, choose a database and create the first administrator. For other environments, supply the backend process variables below. See the [project layout](../docs/project-structure.md) for the application entry point and migration directory.
 
 | Variable | Value |
 |---|---|
@@ -23,12 +23,9 @@ For a pre-existing Hibernate-managed database, back it up and verify the three a
 
 From the sidebar, select **Change password**. The protected `POST /auth/password` endpoint accepts `currentPassword` and `newPassword` with the session cookie and a fresh CSRF header. It checks the old password before changing the stored BCrypt hash. Success returns 204 and ends the current session. The session registry expires other sessions for this account on the same server. Sign in again on each device.
 
-## Test with Postman
+## HTTP contract tests
 
-1. Start the app on a dedicated local test database.
-2. Import [AuthApp.postman_collection.json](postman/AuthApp.postman_collection.json) into Postman Desktop. Set local environment variables `adminEmail` and `adminPassword` to the administrator credentials. The collection defaults to `http://127.0.0.1:8888/api/v1`. Override `baseUrl` locally if you changed the port.
-3. With an empty cookie jar for the local host, run the collection in order with cookies enabled. The collection obtains CSRF tokens and creates one synthetic operator per successful run.
-4. Expect admin login 200, operator creation 201, operator access to provisioning 403, logout 204 and a subsequent identity request 401.
+Run `mvn.cmd -f backend/pom.xml -Dtest=AuthenticationIntegrationTest test` from the repository root with Java 25 and Maven. By default, the test starts Spring Boot on a random port with in-memory H2 and synthetic staff. It checks session cookies, CSRF, authentication, role boundaries, invalid requests and logout.
 
 | Method and relative path | Behavior |
 |---|---|
@@ -42,7 +39,7 @@ From the sidebar, select **Change password**. The protected `POST /auth/password
 
 For manual requests, retain the `AUTHAPPSESSION` cookie. Supply the token from `GET /auth/csrf` in `X-CSRF-TOKEN` on POST requests, including login and logout. Fetch a fresh token after login. Invalid credentials return a generic 401. Missing CSRF and insufficient permissions return 403 with distinct codes. Login requests are rate-limited per connection source.
 
-Run `.\mvnw.cmd verify` on Windows, or `./mvnw verify` elsewhere, to execute the HTTP integration test. By default it uses an isolated H2 database. Set `AUTHAPP_TEST_DB_URL`, `AUTHAPP_TEST_DB_USER` and `AUTHAPP_TEST_DB_PASSWORD` for a **fresh disposable MySQL database** to exercise the real migrations. The test provisions and modifies synthetic accounts in that database.
+Run `.\mvnw.cmd verify` on Windows, or `./mvnw verify` elsewhere, to execute the HTTP integration test. By default it uses an isolated H2 database. Set `DAIRYFLOW_TEST_DB_URL`, `DAIRYFLOW_TEST_DB_USER` and `DAIRYFLOW_TEST_DB_PASSWORD` for a **fresh disposable MySQL database** to exercise the real migrations. The test provisions and modifies synthetic accounts in that database.
 
 The base configuration expects HTTPS for the session cookie. Use the `dev` profile for loopback HTTP. Sessions expire after 30 minutes of inactivity and are held by the running application instance.
 
@@ -57,7 +54,7 @@ Use [SMSGate Local Server on an Android phone](../docs/android-sms.md). For back
 | `DAIRY_ANDROID_SMS_USER`, `DAIRY_ANDROID_SMS_PASSWORD` | Local Server credentials from the device. |
 | `DAIRY_ANDROID_SMS_SIM` | One-based SMSGate SIM number, 1–3. |
 
-V19 stores the selected SIM on the receipt job. Existing notices with no Android SIM are excluded from the Android worker. The job, recipient and receipt text commit with the collection. The worker claims eligible jobs for its SIM every five seconds and rechecks consent, mobile, account, centre settings and reversals. It sends the collection request key as the message ID over authenticated `POST /message` after releasing the transaction. Connection failures back off. Ambiguous submissions require reconciliation in SMSGate. The demo never submits to the device. The authenticated staff mobile remains a profile field and has no influence on SIM routing.
+V19 stores the selected SIM on the receipt job. Existing notices with no Android SIM are excluded from the Android worker. The job, recipient and receipt text commit with the collection. The worker claims eligible jobs for its SIM every five seconds and rechecks the registered mobile number, farmer deletion, staff account and reversals. It sends the collection request key as the message ID over authenticated `POST /message` after releasing the transaction. Connection failures back off. Ambiguous submissions require reconciliation in SMSGate. The demo never submits to the device. The authenticated staff mobile remains a profile field and has no influence on SIM routing.
 
 Before posting, the worker checks `GET /message/{requestKey}` on the device. Only a 404 permits a POST. A 401 or 403 is a failed login. The protected DairyFlow endpoint `POST /dairy/notifications/{id}/check` reconciles an Unknown job on the configured SIM using only a GET on the phone. Operators are limited to today's receipts. The lookup does not increment attempts or submit SMS. The setup script verifies the protected device route because health alone can be public.
 
@@ -65,25 +62,11 @@ Run `LiveSmsWorkerTest` against a disposable migrated MySQL centre with no live 
 
 The collection form records volume in litres. Nullable `weight_kg` from V18 and the optional `weightKg` API field remain for old clients and pending offline requests. The receipt excludes weight and the internal ID. It snapshots the saved centre and first enabled administrator’s profile name with the collection data on save. V20 uses a unique generated column to release mobile numbers on deletion and retain the original profile and ledger.
 
-## Legacy direct-message API (separate from Android receipts)
+## Direct-message compatibility
 
-The client no longer offers a manual message dialog. Existing API integrations can still read `GET /dairy/farmers/{id}/messages` to verify the contact and see which direct channels are enabled. These endpoints are separate from automatic collection receipts. The demo profile simulates submission and ignores live credentials.
+Automatic collection receipts use the SMSGate outbox. They do not call the manual messaging endpoints.
 
-V16 creates a separate direct-send register. The protected `POST /dairy/farmers/{id}/messages` accepts a UUID `key`, `channel` (SMS or WhatsApp), `expectedMobile` (the saved 10-digit number), `body` (1–640 characters) and `consent` (true). The server locks the farmer to verify the number and reserve the key, then releases the transaction before calling the provider. It stores a request fingerprint, farmer ID, actor, timestamp, channel, outcome and provider reference without retaining the message text. Replaying the same request returns the recorded outcome. Check Pending and Unknown requests against provider records before resending. A provider acceptance is not a delivery confirmation.
-
-### Optional direct sending
-
-Activate only after owner approval. Supply the following settings to Spring Boot through a server-side secret store or environment, never through Vite. Restart the API after a change. Omit the sender for any channel that should keep opening the device app.
-
-| Setting | Purpose |
-| --- | --- |
-| `DAIRY_TWILIO_ENABLED` | Explicitly set to `true` to enable configured senders. Defaults to off. |
-| `DAIRY_TWILIO_ACCOUNT_SID` | Twilio account SID starting with AC |
-| `DAIRY_TWILIO_API_KEY` and `DAIRY_TWILIO_API_SECRET` | API key SID starting with SK and its secret |
-| `DAIRY_TWILIO_SMS_FROM` | SMS-enabled sender number with country code and leading + |
-| `DAIRY_TWILIO_WHATSAPP_FROM` | Approved WhatsApp sender number with country code and leading +, without the channel prefix |
-
-The [Twilio Messages API](https://www.twilio.com/docs/messaging/api/message-resource) receives a free-form message and the Indian recipient number with +91 added. For [WhatsApp Business](https://www.twilio.com/docs/whatsapp/api), free-form sending is limited to the 24-hour customer-service window. This composer does not send approved templates outside that window. Confirm sender registration, supported destinations, consent, spending limits and actual delivery on an authorized test handset before enabling direct use. The existing receipt worker remains separate.
+The authenticated `GET /dairy/farmers/{id}/messages` endpoint preserves the existing contact response and returns false for both live direct channels. Valid manual sends to `POST /dairy/farmers/{id}/messages` return HTTP 503 outside demo mode. An isolated demo centre can still simulate them, validating the registered contact, consent and idempotency key. The V16 register is retained for existing records and demo replay.
 
 ## Collection and farmer history
 

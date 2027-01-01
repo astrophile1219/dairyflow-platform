@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStatement } from "../src/farmers/statement.js";
+import { buildStatement } from "../src/features/farmers/statement.js";
 
 const farmer = {
   id: 7,

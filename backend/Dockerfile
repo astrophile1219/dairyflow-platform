@@ -8,6 +8,6 @@ RUN ./mvnw -B package
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
-COPY --from=build /build/target/authapp-0.0.1-SNAPSHOT.jar dairyflow.jar
+COPY --from=build /build/target/dairyflow-0.0.1-SNAPSHOT.jar dairyflow.jar
 USER 10001
 ENTRYPOINT ["java","-jar","dairyflow.jar"]

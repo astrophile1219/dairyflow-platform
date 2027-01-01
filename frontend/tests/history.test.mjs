@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { range } from "../src/collections/collectionFilters.js";
-import { farmerHistory } from "../src/farmers/farmerHistory.js";
+import { range } from "../src/features/collections/collectionFilters.js";
+import { farmerHistory } from "../src/features/farmers/farmerHistory.js";
 test("week starts on Monday in the centre calendar and crosses years", () => {
   assert.deepEqual(range("This week", "2027-01-03"), [
     "2026-12-28",

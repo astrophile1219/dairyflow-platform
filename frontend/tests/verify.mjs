@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
@@ -19,7 +20,9 @@ const context = await browser.newContext({
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-const shot = new URL("../../.local/screenshots/", import.meta.url);
+const shot =
+  process.env.DAIRY_TEST_ARTIFACTS ||
+  fileURLToPath(new URL("../../.local/screenshots/", import.meta.url));
 await mkdir(shot, { recursive: true });
 async function api(path, method = "GET", body) {
   const response = await page.evaluate(
@@ -93,7 +96,7 @@ try {
       "Page overflow at " + width,
     );
     await page.screenshot({
-      path: fileURLToPath(new URL("dashboard-" + width + ".png", shot)),
+      path: join(shot, "dashboard-" + width + ".png"),
       fullPage: true,
     });
   }
@@ -113,7 +116,7 @@ try {
     .getByRole("dialog")
     .getByLabel("Village", { exact: true })
     .fill("Demo");
-  await page.locator("dialog input[name=receiptConsent]").check();
+  assert.equal(await page.locator("dialog input[name=receiptConsent]").count(), 0);
   await page.locator("dialog select[name=language]").selectOption("mr-IN");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page

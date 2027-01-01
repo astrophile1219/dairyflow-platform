@@ -52,7 +52,7 @@ if ($ShowLogin) {
     Write-Output $accounts.Admin.GetNetworkCredential().Password
     return
 }
-if (!(Test-Path 'backend/target/authapp-0.0.1-SNAPSHOT.jar') -or (!$BackendOnly -and !(Test-Path 'frontend/dist/index.html'))) {
+if (!(Test-Path 'backend/target/dairyflow-0.0.1-SNAPSHOT.jar') -or (!$BackendOnly -and !(Test-Path 'frontend/dist/index.html'))) {
     throw 'Build the API and frontend first using the commands in README.md.'
 }
 
@@ -117,7 +117,7 @@ if ($RestartApi -and (Test-Port 8888)) {
     $listener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8888 -State Listen
     $api = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
     if ($api.Name -ne 'java.exe' -or
-        !$api.CommandLine.TrimEnd().EndsWith('-jar backend/target/authapp-0.0.1-SNAPSHOT.jar') -or
+        !$api.CommandLine.TrimEnd().EndsWith('-jar backend/target/dairyflow-0.0.1-SNAPSHOT.jar') -or
         !(Get-NetTCPConnection -OwningProcess $api.ProcessId -RemoteAddress 127.0.0.1 -RemotePort $databasePort -State Established -ErrorAction SilentlyContinue)) {
         throw 'Cannot verify the DairyFlow API on port 8888. No process stopped.'
     }
@@ -144,11 +144,10 @@ if (!(Test-Port 8888)) {
         ADMIN_EMAIL = ''
         ADMIN_PASSWORD = ''
         ADMIN_MOBILE = ''
-        AUTHAPP_BOOTSTRAP_ADMIN_EMAIL = ''
-        AUTHAPP_BOOTSTRAP_ADMIN_PASSWORD = ''
+        DAIRYFLOW_BOOTSTRAP_ADMIN_EMAIL = ''
+        DAIRYFLOW_BOOTSTRAP_ADMIN_PASSWORD = ''
         SPRING_PROFILES_ACTIVE = 'dev'
         DAIRY_SEED_DEMO = 'false'
-        DAIRY_TWILIO_ENABLED = 'false'
         DAIRY_ANDROID_SMS_ENABLED = 'false'
     }
     if (!(Test-Path $marker)) {
@@ -169,7 +168,7 @@ if (!(Test-Port 8888)) {
             $previous[$key] = [Environment]::GetEnvironmentVariable($key)
             [Environment]::SetEnvironmentVariable($key, $apiEnvironment[$key])
         }
-        $started = Start-Process "$JavaDirectory\bin\java.exe" -ArgumentList '-jar backend/target/authapp-0.0.1-SNAPSHOT.jar' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$runtime\api.log" -RedirectStandardError "$runtime\api-error.log"
+        $started = Start-Process "$JavaDirectory\bin\java.exe" -ArgumentList '-jar backend/target/dairyflow-0.0.1-SNAPSHOT.jar' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$runtime\api.log" -RedirectStandardError "$runtime\api-error.log"
     } finally {
         foreach ($key in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($key, $previous[$key])

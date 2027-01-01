@@ -50,7 +50,6 @@ const farmer = {
   milkType: "Both",
   language: "en-IN",
   active: true,
-  receiptConsent: false,
 };
 const email = "test-" + suffix + "@example.test",
   password = crypto.randomUUID();
