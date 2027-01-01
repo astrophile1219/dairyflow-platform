@@ -32,6 +32,10 @@ The [connectivity test](../../frontend/tests/connectivity.mjs) disconnected the 
 
 The Java, restart and retry results come from the last backend verification on the same date. The documentation review reran the frontend build, Node tests and 13 browser workflows. It validated the Compose configuration and ran the services directly on Windows. These checks cover local behaviour. Public hosting and carrier delivery require separate verification.
 
+### Attendance search regression · 2 January 2027
+
+On a disposable MySQL centre, searching for `41` matched farmer ID `41` and a second pending farmer whose mobile contained those digits. The [attendance workflow](../../frontend/tests/attendance-flow.mjs) passed with the same collision in UTC after switching to the full test ID `ATT-41`. It also passed with the original setup scripts in India time. Both runs used Windows and Chrome. A hosted Linux run remains to be verified.
+
 ## Reproduce the checks
 
 From the project root with Java 25, Maven and Node.js 24 installed, run the following commands.

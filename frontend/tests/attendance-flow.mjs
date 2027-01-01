@@ -37,9 +37,10 @@ try {
     await button("Morning Pending").locator("b").innerText(),
   );
   const farmer = {
-    farmerNumber: "41",
+    // Roster search also matches substrings of other farmers' mobiles and dates.
+    farmerNumber: "ATT-41",
     name: "Synthetic Kulkarni",
-    mobile: "0" + String(Date.now()).slice(-9),
+    mobile: "0000000041",
     village: "Demo",
     milkType: "Both",
     language: "en-IN",
@@ -50,9 +51,14 @@ try {
   await request("farmers", { ...farmer, name: "123" }, "POST", 400);
   assert.equal(await overview(), initial + 2);
   await button("Morning Pending").click();
-  await field("Search farmers").fill("41");
+  await field("Search farmers").fill(farmer.farmerNumber);
   const list = page.locator(".roster li");
-  assert.equal(await list.count(), 1);
+  assert.equal(
+    await list.count(),
+    1,
+    "Expected one pending row for the farmer ID",
+  );
+  assert.equal(await list.locator("strong").innerText(), farmer.name);
   assert.ok((await list.innerText()).includes(farmer.mobile));
   await page.keyboard.press("Escape");
   const workspace = async () =>
