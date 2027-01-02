@@ -120,6 +120,8 @@ try {
     await field("Password").fill(secret);
     await button("Sign in").click();
     await button("Change password").waitFor();
+    // The account menu renders before the operator's workspace finishes loading.
+    await button("Morning Pending").waitFor();
   }
   await login(password);
   assert.equal(await button("Morning Pending").count(), 1);

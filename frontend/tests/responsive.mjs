@@ -31,7 +31,7 @@ const assertLayout = async (name) => {
     if (document.documentElement.scrollWidth > innerWidth)
       issues.push("document");
     for (const el of document.querySelectorAll(
-      "dialog[open],.panel,.content,.topbar,.metric,.attendance-grid article,.modal-head,.form-grid",
+      "dialog[open],.panel,.content,.topbar,.metric,.attendance-grid article,.modal-head,.form-grid,.collection-desk .field,.collection-desk .seg",
     )) {
       if (el.scrollWidth > el.clientWidth + 1)
         issues.push(el.className || el.tagName);
@@ -134,7 +134,7 @@ try {
   console.log("PASS periods, counts, amounts and completion");
   const routes = await page.locator("nav a").allTextContents();
   assert.equal(routes.length, 12);
-  for (const width of [320, 375, 430, 768, 1024, 1440, 1920]) {
+  for (const width of [320, 360, 375, 430, 600, 761, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 860 });
     if (width <= 760) {
       await toggle.click();
@@ -177,6 +177,14 @@ try {
         .waitFor({ state: "attached" });
       assert.equal(await toggle.getAttribute("aria-expanded"), "false");
       await assertLayout(route);
+      if (route === "Collections" && width === 320) {
+        // Exercise wider button labels even on machines with narrow system fonts.
+        const spacing = await page.addStyleTag({
+          content: ".collection-desk .seg button { letter-spacing: 0.12em; }",
+        });
+        await assertLayout("Collections with wider labels");
+        await spacing.evaluate((style) => style.remove());
+      }
       if (route === "Overview") {
         await btn("Last 30 days").click();
         await assertLayout("month");

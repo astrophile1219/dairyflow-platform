@@ -36,6 +36,14 @@ The Java, restart and retry results come from the last backend verification on t
 
 On a disposable MySQL centre, searching for `41` matched farmer ID `41` and a second pending farmer whose mobile contained those digits. The [attendance workflow](../../frontend/tests/attendance-flow.mjs) passed with the same collision in UTC after switching to the full test ID `ATT-41`. It also passed with the original setup scripts in India time. Both runs used Windows and Chrome. A hosted Linux run remains to be verified.
 
+### Collections layout · 2 January 2027
+
+At a 320 px viewport, Linux Chrome measured 272 px of content in the original 260 px grid. The shift controls exceeded their 126 px column. With flexible columns the grid measured 260 px with no overflow. The [responsive test](../../frontend/tests/responsive.mjs) now checks wider labels at 320 px and covers 12 pages at 10 widths from 320 to 1920 px.
+
+All 17 Node tests and 13 browser workflows passed on Windows and in local Linux Docker with Node 24, Chrome, Nginx, Spring Boot and MySQL 8. The Linux rerun passed after the operator sign-in test began waiting for the attendance dashboard to load before counting its controls.
+
+The Docker build passed 17 Java tests and skipped two optional MySQL-specific tests. A separate run with isolated MySQL databases passed all 19 Java tests with no skips. A hosted GitHub Actions run remains unverified.
+
 ## Reproduce the checks
 
 From the project root with Java 25, Maven and Node.js 24 installed, run the following commands.

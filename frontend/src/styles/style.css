@@ -1263,10 +1263,29 @@ dialog form,
 .collection-desk .delivery-values > * {
   min-width: 0;
 }
+/* Let the shift and milk controls share space according to their labels. */
+.collection-desk .delivery-fields > .form-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.collection-desk .delivery-fields > .form-grid > .field {
+  flex: 1;
+  min-width: min-content;
+}
 .collection-desk .delivery-values input {
+  margin-top: auto;
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+@container (max-width: 320px) {
+  .collection-desk .measurements {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr);
+    column-gap: 6px;
+  }
+  .collection-desk .measurements input {
+    padding-inline: 6px;
+  }
 }
 .collection-desk .form-actions {
   margin-top: 0;
